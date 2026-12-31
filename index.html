@@ -1,0 +1,117 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>gstack 展示站（非原版）</title><style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,"Noto Sans TC",sans-serif;background:#0f1115;color:#e8eaf0;line-height:1.6}
+header{padding:28px 20px;background:linear-gradient(135deg,#1b2333,#0f1115)}h1{margin:.2em 0;font-size:2rem}.warn{background:#5a3b00;color:#ffe1a8;padding:12px 16px;border-radius:10px}
+main{max-width:1100px;margin:auto;padding:20px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.card{background:#1a1f2a;border:1px solid #2c3446;border-radius:14px;padding:16px}button{background:#f59e0b;border:0;padding:10px 16px;border-radius:9px;font-weight:700;cursor:pointer}
+button.alt{background:#2c3446;color:#fff}input,textarea,select{width:100%;padding:10px;border-radius:9px;border:1px solid #3a435a;background:#11151d;color:#fff;margin:6px 0}
+pre{white-space:pre-wrap;background:#0a0c10;padding:14px;border-radius:10px;overflow:auto}.tag{display:inline-block;background:#26314a;padding:2px 9px;border-radius:99px;font-size:.82em;margin:2px}
+.ok{color:#6ee7a0}.ask{color:#fbbf24}.bad{color:#f87171}small{color:#aab3c5}a{color:#93c5fd}.step{opacity:.45}.step.on{opacity:1;border-color:#f59e0b}
+</style></head><body><header><div class="warn">⚠️ 誠實標示：這是繁中學習展示站，<b>非原版、非官方</b>，不會真的呼叫 Claude Code、開瀏覽器或開 GitHub PR。原專案：<a href="https://github.com/garrytan/gstack">garrytan/gstack</a>（任務給定 146,362 星，MIT）。內容依原版 README 盤點重現。</div>
+<h1>gstack — ship agent-written code you can trust</h1><p>把 Claude Code 變成虛擬工程團隊：夥伴質疑想法、reviewer 抓 production bug、QA 開真瀏覽器、release engineer 出 PR。先從 <code>/office-hours</code> 開始。</p>
+<p><span class="tag">Think→Plan→Build→Review→Test→Ship→Reflect</span><span class="tag">slash commands</span><span class="tag">MIT / free</span></p></header>
+<main>
+<section class="card"><h2>原版量測（README，含 caveat）</h2><ul>
+<li><b>/review +22.6 points</b>：42 個已知 blocking bug 各審兩次，完整流程 22/84（26.2%）vs plain Claude Opus 5.5 3/84（3.6%）；但 bug 多來自 gstack-family reviews、成本 8.9x。</li>
+<li><b>Guard 擋 98.1% 破壞性指令</b>：重播 254,322 指令，擋 930/948，無害誤問/擋 0.39%；多數來自 Terminal-Bench 2。</li>
+<li><b>3.0x PR</b>：14 天合併 197 PR vs 前 65，issue 中位 2.4 天修好；但 PR 中位行數 1,292→422。</li>
+<li><b>刪掉輸的技能</b>：/investigate、/cso 因 eval 無增益被移除。</li></ul></section>
+
+<h2>① Sprint 流程模擬（可跑）</h2><div class="card">
+<label>你的想法<input id="idea" value="每日行事曆簡報 App"></label>
+<div class="grid" id="steps"></div><p><button onclick="runSprint()">▶ 跑完整 sprint</button> <button class="alt" onclick="resetSprint()">重置</button></p>
+<pre id="sprintLog">按「跑完整 sprint」：office-hours → autoplan → build → review → qa → gstack-ship</pre></div>
+
+<h2>② /review Diff 掃描（真操作：本機規則掃描）</h2><div class="card">
+<textarea id="diff" rows="9">+ const key = "sk-live-123456";
++ db.query("SELECT * FROM users WHERE id=" + id);
++ // TODO fix race: balance -= amount; await save();
++ if (user) { pay(user); }</textarea>
+<button onclick="scanDiff()">執行 /review 模擬掃描</button><pre id="reviewOut"></pre>
+<small>原版讀 diff 抓「過 CI 卻爆 production」的 bug， obvious 自動修、其餘 ASK。本站用透明規則示範分類，非 LLM。</small></div>
+
+<h2>③ /qa + /gstack-ship PR 組裝</h2><div class="card">
+<label>Staging URL<input id="qaUrl" value="https://staging.myapp.com"></label>
+<label>PR 標題<input id="prTitle" value="fix: payout race condition"></label>
+<label>測試數（前 → 後）<input id="tests" value="42 → 51 (+9 new)"></label>
+<button onclick="runQA()">跑 QA 清單</button> <button onclick="buildPR()">組 PR body</button> <button class="alt" onclick="copyText('prOut')">複製 PR body</button>
+<pre id="qaOut"></pre><pre id="prOut"></pre></div>
+
+<h2>④ /careful Guard 分類器（真操作）</h2><div class="card">
+<input id="cmd" value="rm -rf /"><button onclick="guard()">檢查指令</button><pre id="guardOut"></pre>
+<small>試：git push --force、DROP TABLE users、npm test、git status。原版 /careful 預設警告破壞性指令，/guard 加 edit lock。</small></div>
+
+<h2>⑤ 技能搜尋</h2><input id="q" placeholder="搜尋：review / qa / plan / ship / guard…" oninput="renderSkills()">
+<div class="grid" id="skills"></div>
+
+<h2>⑥ 安裝指令組裝</h2><div class="card">
+<select id="host" onchange="installCmd()"><option value="claude">Claude Code（git clone）</option><option value="plugin">Claude Code plugin</option><option value="project">加入本專案 .claude/skills</option><option value="codex">Codex / 其他 agent（docs/hosts）</option></select>
+<pre id="installOut"></pre><button onclick="copyText('installOut')">複製安裝指令</button>
+<p><small>需求：Claude Code、Git、Bun v1.4.2+（setup 拒絕 &lt;1.3.3，可自動裝 pinned checksum-verified Bun），Windows 另需 Node.js。裝完在 CLAUDE.md 加 browsing rule：Use /browse… Never use mcp__claude-in-chrome__*。</small></p></div>
+
+<h2>覆蓋清單（編號）</h2><div class="card"><ol>
+<li>/office-hours 質疑框架+寫 design doc — <b>mock</b>（sprint 第1步）</li>
+<li>/review 抓 blocking bug、AUTO-FIXED/ASK — <b>已做</b>（本機規則掃描子集）</li>
+<li>/qa 測 site/API/CLI/job/webhook、重現修復加回歸測試 — <b>mock</b>（清單模擬）</li>
+<li>/gstack-ship 測試+review+docs check 開 PR — <b>已做</b>（PR body 組裝）/ 真開 PR <b>blocked</b></li>
+<li>/autoplan、/plan-ceo/eng/design-review — <b>子集</b>（技能卡+sprint）</li>
+<li>/build-check typecheck/lint/build/tests — <b>子集</b></li>
+<li>/careful、/guard — <b>已做</b>（分類器子集）</li>
+<li>/land-and-deploy、/retro — <b>子集</b></li>
+<li>Install 30秒 / plugin / CLAUDE.md rule — <b>已做</b>（組裝複製）</li>
+<li>Measured 三組數字+caveats、cut list — <b>已做</b>展示</li>
+<li>Design/browser/iOS/memory/Capy/maintainer tier 技能 — <b>blocked</b>（README 只指向 docs/skills.md，未逐一重現）</li>
+<li>/captain 平行 crews / merge trains — <b>blocked</b>（需 Capy/worktrees）</li>
+<li>gstack-doctor / troubleshooting — <b>子集</b>：<code>~/.claude/skills/gstack/bin/gstack-doctor</code></li>
+<li>Privacy：telemetry opt-in、update/outside review 可關 — <b>子集</b>說明</li>
+<li>真 Claude Code 執行、真瀏覽器 /browse、真 GitHub — <b>blocked</b>（本站不執行）</li>
+</ol></div>
+</main><script>
+const SKILLS=[
+["/office-hours","Think","質疑框架、挑戰前提、寫後續技能讀的 design doc"],
+["/autoplan","Plan","CEO+design+DX+eng plan reviews，只把 taste/scope 決策交給你一次核准"],
+["/plan-ceo-review","Plan","在需求裡找更好的產品（10-star）"],
+["/plan-eng-review","Plan","鎖架構、data flow、edge cases、test plan"],
+["/plan-design-review","Plan","每設計維度 0-10 評分並改 plan，抓 AI slop"],
+["/build-check","Build","typecheck/lint/build/需要的 tests，修到綠或說明無法驗證"],
+["/review","Review","讀 diff 抓過 CI 爆 production 的 bug"],
+["/careful","Guard","警告破壞性指令（Claude Code 預設開）"],
+["/guard","Guard","careful + edit lock"],
+["/qa","Test","測 site/API/CLI/job/webhook，重現→修因→回歸測試→再驗證"],
+["/gstack-ship","Ship","測試+review+docs check，開附檢查紀錄的 PR"],
+["/land-and-deploy","Ship","merge PR、等 CI/deploy、查 production health"],
+["/retro","Reflect","週 retro：shipped、streaks、test health、weekly digest"],
+["/browse","Browser","真瀏覽器瀏覽（CLAUDE.md rule 指定）"],
+["/captain","Factory","跑 agent crews、merge trains（Capy）"]];
+const $=id=>document.getElementById(id);
+function renderSkills(){const q=$("q").value.toLowerCase();$("skills").innerHTML=SKILLS.filter(s=>s.join(" ").toLowerCase().includes(q)).map(s=>`<div class="card"><span class="tag">${s[1]}</span><h3>${s[0]}</h3><p>${s[2]}</p><button class="alt" onclick="useSkill('${s[0]}')">用此技能模擬</button></div>`).join("")||"<p>無符合技能</p>"}
+function useSkill(s){$("sprintLog").textContent="You: "+s+"\nClaude: [模擬] 依 README 職責執行 "+s+"，產出交給 sprint 下一步。真執行需安裝原版。";window.scrollTo({top:0,behavior:"smooth"})}
+const STEPS=[["/office-hours","質疑框架，寫 design doc"],["/autoplan","CEO/design/eng reviews，只問 taste 決策"],["Build","核准 plan，agent 寫 code"],["/review","[AUTO-FIXED] 2 issues · [ASK] race condition"],["/qa","開真瀏覽器重現 bug、修復、加 test（本站 mock）"],["/gstack-ship","Tests 增加，PR 附檢查紀錄"]];
+$("steps").innerHTML=STEPS.map((s,i)=>`<div class="card step" id="st${i}"><b>${s[0]}</b><p>${s[1]}</p></div>`).join("");
+let timer;function resetSprint(){clearInterval(timer);STEPS.forEach((_,i)=>$("st"+i).classList.remove("on"));$("sprintLog").textContent="已重置"}
+function runSprint(){resetSprint();let i=0;const idea=$("idea").value;$("sprintLog").textContent="You: 我想做「"+idea+"」\n";
+timer=setInterval(()=>{if(i>=STEPS.length){clearInterval(timer);$("sprintLog").textContent+="\n✅ Sprint 完成（模擬）。原版範例：daily briefing → personal chief of staff 重構。";return}
+$("st"+i).classList.add("on");$("sprintLog").textContent+="\nYou: "+STEPS[i][0]+"\nClaude: "+STEPS[i][1];i++},650)}
+function scanDiff(){const t=$("diff").value;const rules=[
+[/sk-live|api[_-]?key\s*=\s*["'][^"']+/i,"bad","BLOCKING 硬編碼 secret — 移到 env 並 rotate"],
+[/query\(.*\+|SELECT.*\+/i,"bad","BLOCKING SQL 字串拼接 — 改參數化查詢"],
+[/race|balance\s*-=/i,"ask","ASK 疑似 race condition — 需你核准修法（加 lock/transaction）"],
+[/TODO|FIXME/i,"ask","ASK TODO 未解 — 確認是否本 PR 範圍"],
+[/rm\s+-rf|DROP\s+TABLE/i,"bad","BLOCKING 破壞性操作"],
+[/console\.log/i,"ok","AUTO-FIXED 移除 console.log"]];
+let out=rules.filter(r=>r[0].test(t)).map(r=>"["+r[2]+"]");
+if(!/test|spec/i.test(t))out.push("[ASK] diff 未見測試變更 — /review 會要求補 test");
+$("reviewOut").textContent=out.length?out.join("\n"):"✅ 未命中本站規則（不代表原版 LLM review 無發現）"}
+function runQA(){$("qaOut").textContent=["/qa "+$("qaUrl").value,"✓ 開啟頁面（mock，未真連）","✓ 點擊主要流程、查 console error","⚠ 重現 1 bug → 修根因 → 加 regression test → 再驗證","結果：可交 /gstack-ship（模擬）"].join("\n")}
+function buildPR(){$("prOut").textContent="## "+$("prTitle").value+"\n\n### gstack check record\n- Tests: "+$("tests").value+"\n- /review: blocking 已處理，ASK 已核准\n- /qa: "+$("qaUrl").value+" 重現並再驗證\n- Docs check: done\n\n> 本 PR body 由展示站組裝，未真的開 PR。"}
+function guard(){const c=$("cmd").value;const danger=/rm\s+-rf\s+\/|DROP\s+TABLE|git\s+push.*--force|mkfs|dd\s+if=|:\(\)\{/i;const warn=/rm\s+-rf|git\s+reset\s+--hard|chmod\s+-R\s+777/i;
+$("guardOut").textContent=danger.test(c)?"⛔ BLOCK 破壞性指令："+c:warn.test(c)?"⚠ ASK 高風險，先確認範圍："+c:"✅ 放行（無害）："+c}
+function installCmd(){const v=$("host").value;const m={
+claude:"git clone --single-branch --depth 1 https://github.com/garrytan/gstack.git ~/.claude/skills/gstack && cd ~/.claude/skills/gstack && ./setup",
+plugin:"/plugin marketplace add garrytan/gstack\n/plugin install gstack@gstack",
+project:"cp -Rf ~/.claude/skills/gstack .claude/skills/gstack && rm -rf .claude/skills/gstack/.git && cd .claude/skills/gstack && ./setup",
+codex:"# Codex CLI full support；其他 agent 見原版 docs/hosts.md\ngit clone --single-branch --depth 1 https://github.com/garrytan/gstack.git ~/gstack"};
+$("installOut").textContent=m[v]+"\n\n# CLAUDE.md 加：\n## gstack\nUse /browse from gstack for all web browsing. Never use mcp__claude-in-chrome__* tools."}
+function copyText(id){navigator.clipboard&&navigator.clipboard.writeText($(id).textContent);alert("已複製")}
+renderSkills();installCmd();scanDiff();
+</script></body></html>
